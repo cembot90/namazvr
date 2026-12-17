@@ -26,7 +26,7 @@ export class Graphics {
   constructor(renderer, scene, world, high, saved = null, onLevel = null) {
     this.onLevel = onLevel;
     this.saved = saved;
-    this.gov = { t: 0, n: 0, wait: 5, bad: 0 };
+    this.gov = { t: 0, n: 0, wait: 12, bad: 0, off: false, check: null };
     this.renderer = renderer;
     this.scene = scene;
     this.world = world;
@@ -90,7 +90,7 @@ export class Graphics {
     const r = this.renderer;
     this.camera ||= camera;
     this.govern();
-    if (this.level < 3 || this.software || r.xr.isPresenting) { r.render(this.scene, camera); return; }
+    if (this.level < 3 || this.lite || this.software || r.xr.isPresenting) { r.render(this.scene, camera); return; }
     if (!this.composer && !this.postFailed) {
       try { this.buildPost(); } catch { this.postFailed = true; }
     }
@@ -100,10 +100,12 @@ export class Graphics {
 
   // Stufen: 3 = Schatten + Nachbearbeitung, 2 = Schatten, 1 = ohne Schatten, 0 = sparsam (weniger Pixel, keine Reliefs, keine Nachtlampen).
   // „Hoch“ erlaubt bis Stufe 3, „Normal“ bis Stufe 1; darunter regelt die App selbst herunter, wenn das Gerät nicht mitkommt.
-  setQuality(high, level = null) {
+  // Eine gemerkte Stufe startet beim nächsten Mal eine Stufe höher – ein Fehlgriff heilt sich so von selbst.
+  setQuality(high, saved = null) {
     this.high = high;
     const cap = high ? 3 : 1;
-    this.setLevel(Math.min(cap, level ?? cap));
+    this.gov.off = false;
+    this.setLevel(Math.min(cap, saved == null ? cap : saved + 1));
   }
 
   setLevel(level) {
@@ -112,12 +114,27 @@ export class Graphics {
     this.level = level;
     r.shadowMap.enabled = shadows;
     this.sun.castShadow = shadows;
-    r.setPixelRatio(Math.min(window.devicePixelRatio, [1, 1.5, 1.5, 2][level]));
-    this.resize();
+    this.applyRatio();
+    // Ohne Nachbearbeitung die Zwischenbilder freigeben (Speicher)
+    if (level < 3 && this.composer) { this.composer.dispose(); this.composer = null; }
     this.applyFx();
     // Materialien neu übersetzen lassen (Schatten, Lichter, Reliefs an/aus)
     if (recompile) this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
-    Object.assign(this.gov, { t: 0, n: 0, wait: 5, bad: 0 });
+    this.pause(5);
+  }
+
+  applyRatio() {
+    const max = [1, 1.5, 1.5, 2][this.level];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.lite ? Math.min(max, 1.5) : max));
+    this.resize();
+  }
+
+  // Vollbild am Handy (Umsehen): eigenes, sparsames Budget – ohne Nachbearbeitung, höchstens 1,5-fache Auflösung.
+  // So zieht der große Bildschirm die allgemeine Stufe nicht herunter.
+  setLite(on) {
+    this.lite = on;
+    this.applyRatio();
+    this.pause(4);
   }
 
   // Sparstufe: Reliefs (Teppichflor, Putz) und die Nachtlampen kosten pro Bildpunkt – dort weglassen
@@ -133,26 +150,42 @@ export class Graphics {
   }
 
   // Selbstregelung: Bildrate in Fenstern von 2,5 s messen; zweimal hintereinander zu langsam → eine Stufe sparsamer.
+  // Danach wird geprüft, ob es etwas gebracht hat. Wenn nicht (Bildrate vom Gerät gedeckelt, z. B. Stromsparmodus,
+  // oder der Prozessor ist die Bremse), geht es zurück auf die alte Stufe und die Regelung hört für diese Sitzung auf.
   // Hoch geregelt wird nicht von selbst (kein Hin und Her); der Grafik-Knopf in den Einstellungen setzt zurück.
   govern() {
     const g = this.gov, now = performance.now();
     const dt = (now - (g.last ?? now)) / 1000;
     g.last = now;
-    if (this.software || this.level === 0 || document.hidden || dt > 0.5) { g.t = 0; g.n = 0; return; }
+    if (g.off || this.software || this.lite || document.hidden || dt > 0.5) { g.t = 0; g.n = 0; return; }
     if (g.wait > 0) { g.wait -= dt; return; }
     g.t += dt; g.n++;
     if (g.t < 2.5) return;
     const fps = g.n / g.t, xr = this.renderer.xr.isPresenting;
     g.t = 0; g.n = 0;
+    if (g.check) {
+      // Kontrolle nach einem Schritt nach unten
+      const { from, fps: before } = g.check;
+      g.check = null;
+      if (fps < before * 1.15) {
+        g.off = true;
+        this.setLevel(from);
+        this.onLevel?.(from === (this.high ? 3 : 1) ? null : from);
+        return;
+      }
+      this.onLevel?.(this.level);
+    }
+    if (this.level === 0) return;
     if (fps >= (xr ? 55 : 42)) { g.bad = 0; return; }
     if (++g.bad < 2) return;
+    const from = this.level;
     // In der Brille gibt es weder Nachbearbeitung noch (meist) Schatten: gleich dorthin, wo es etwas bringt
-    this.setLevel(xr && this.level > 1 ? 1 : this.level - 1);
-    this.onLevel?.(this.level);
+    this.setLevel(xr && from > 1 ? 1 : from - 1);
+    this.gov.check = { from, fps };
   }
 
-  // Nach einem Umbau (neuer Raum) kurz nicht messen – das Übersetzen der Materialien ruckelt einmalig
-  pause(s = 4) { Object.assign(this.gov, { t: 0, n: 0, wait: s, bad: 0 }); }
+  // Nach einem Umbau (neuer Raum, Brille auf) kurz nicht messen – das Übersetzen der Materialien ruckelt einmalig
+  pause(s = 4) { Object.assign(this.gov, { t: 0, n: 0, wait: Math.max(s, this.gov.wait || 0), bad: 0 }); }
 
   async setEnv(name) {
     if (this.name === name) return;

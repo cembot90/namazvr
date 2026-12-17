@@ -820,7 +820,7 @@ function view() {
     case 'parents':
       return { type: 'parents', list: profiles.map((p) => parentReport(p, p.id === profileId ? state.progress : loadProgress(p.id))) };
     case 'settings':
-      return { type: 'settings', gfxHigh: graphics.high, faces: store.get('faces', true),
+      return { type: 'settings', gfxHigh: graphics.high, gfxLevel: graphics.level, faces: store.get('faces', true),
         big: state.big, calm: state.quiet,
         remoteMedia: state.remoteMedia, remoteCam: state.remoteCam, mediaOk: mediaRemote.supported, camOk: handWave.supported, langs: LANGS, lang: getLang(), madhabs: MADHABS, madhab: madhab(), beginner: state.beginner, gender: state.gender, spiritual: state.spiritual };
     case 'learn': {
@@ -1303,7 +1303,11 @@ function act(action) {
     case 'saynext': state.saying = (state.saying + 1) % SAYINGS; break;
     case 'sayprev': state.saying = (state.saying + SAYINGS - 1) % SAYINGS; break;
     case 'walkalong': state.walkAlong = !state.walkAlong; store.set('walkAlong', state.walkAlong); break;
-    case 'gfx': graphics.setQuality(!graphics.high); store.set('gfxHigh', graphics.high); store.set('gfxLevel', null); break;
+    case 'gfx':
+      // Hat die App selbst heruntergeregelt, stellt der Knopf zuerst die gewählte Qualität wieder her
+      graphics.setQuality(graphics.level < (graphics.high ? 3 : 1) ? graphics.high : !graphics.high);
+      store.set('gfxHigh', graphics.high); store.set('gfxLevel', null);
+      break;
     case 'rmedia': state.remoteMedia = !state.remoteMedia; store.set('remoteMedia', state.remoteMedia); break;
     case 'rcam': state.remoteCam = !state.remoteCam; store.set('remoteCam', state.remoteCam); break;
     case 'faces': { const on = !store.get('faces', true); store.set('faces', on); setFaces(on); break; }
@@ -1693,6 +1697,7 @@ function placeHere() {
 }
 
 renderer.xr.addEventListener('sessionstart', () => {
+  graphics.pause(6);
   state.posture.standH = null;
   const mode = renderer.xr.getSession()?.environmentBlendMode;
   setAR(!!mode && mode !== 'opaque');
@@ -1758,13 +1763,14 @@ function setExplore(on) {
   explore.goal = null; explore.x = explore.y = 0;
   if (explore.marker) explore.marker.visible = false;
   document.body.classList.toggle('explore', on);
+  graphics.setLite(on);
   if (on) {
     // Von dort losgehen, wo die Kamera gerade ist – in Augenhöhe, mit derselben Blickrichtung
     camera.getWorldDirection(exploreDir);
     yaw = Math.atan2(-exploreDir.x, -exploreDir.z);
     pitch = -0.08;
     camera.position.y = 1.6;
-    if (!canStand(camera.position)) camera.position.copy(world.localToWorld(new THREE.Vector3(0, 1.6, 0)));
+    if (!canStand(camera.position)) camera.position.copy(world.localToWorld(new THREE.Vector3(0, 1.6, state.wuduRoom ? 1.2 : 0)));
     exploreUI.hint.textContent = t('ui.view.walkHint');
     exploreUI.hint.classList.add('show');
     clearTimeout(explore.hintT);
@@ -1797,7 +1803,7 @@ function setView(name) {
 function markView() {
   if (!orbitUI) return;
   // Umsehen gibt es im Gebetsraum und im Waschraum, nicht auf den Wegen von Umre, Hac und in den Geschichten
-  const canWalk = !state.scene || state.scene === 'miqat';
+  const canWalk = (!state.scene || state.scene === 'miqat') && !onGallery();
   if (explore.on && !canWalk) { setExplore(false); return; }
   exploreUI.btn.hidden = !canWalk;
   exploreUI.btn.textContent = explore.on ? '✕' : t('ui.view.walk');
@@ -1844,7 +1850,12 @@ function closeShot(kind, live = false) {
 
 function aimAtGuide() {
   // Beim Umsehen bleibt die Kamera, wo man gerade steht
-  if (explore.on) { markView(); return; }
+  if (explore.on) {
+    // Nach einem Raumwechsel kann der Standort außerhalb liegen: dann zurück an den Gebetsplatz
+    if (!canStand(camera.position)) camera.position.copy(world.localToWorld(new THREE.Vector3(0, 1.6, state.wuduRoom ? 1.2 : 0)));
+    markView();
+    return;
+  }
   // Waschraum: von hinten auf die Becken und den Vorbeter
   // Im Gebetsraum: hinter dir, Blick zur Qibla (Mihrab) – der Vorbeter steht vor dir
   const eye = state.wuduRoom ? new THREE.Vector3(0.2, 1.75, 2.2) : cong.group.visible ? new THREE.Vector3(0, 2.3, 3.2) : new THREE.Vector3(0.5, 1.9, 2.4);

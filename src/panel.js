@@ -656,7 +656,7 @@ export class Panel extends CanvasPlane {
     const q = (W - 120 - 70) / 6, x = (i) => 60 + i * (q + 14);
     this.btn(t('voice.btn'), x(0), H - 98, q, 80, 'voice', { primary: true, size: 26 });
     this.btn(t('rem.btn'), x(1), H - 98, q, 80, 'remind', { primary: true, size: 26 });
-    this.btn(t('gfx.btn'), x(2), H - 98, q, 80, 'gfx', { size: 24, active: v.gfxHigh, sub: v.gfxHigh ? t('gfx.high') : t('gfx.normal'), subSize: 19 });
+    this.btn(t('gfx.btn'), x(2), H - 98, q, 80, 'gfx', { size: 24, active: v.gfxHigh, sub: (v.gfxLevel >= 2 ? t('gfx.high') : t('gfx.normal')) + (v.gfxLevel < (v.gfxHigh ? 3 : 1) ? ' ↓' : ''), subSize: 19 });
     this.btn(t('gfx.facesShort'), x(3), H - 98, q, 80, 'faces', { size: 24, active: v.faces, sub: v.faces ? t('ui.on') : t('ui.off'), subSize: 19 });
     this.btn(t('ui.info'), x(4), H - 98, q, 80, 'info', { size: 26 });
     this.btn(t('ui.back'), x(5), H - 98, q, 80, 'menu', { size: 26 });

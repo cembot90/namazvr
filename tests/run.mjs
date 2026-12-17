@@ -499,6 +499,37 @@ test('funktionen: Erinnerung und Kalender-Export', async () => {
   if (r.d4 !== null) throw new Error('Erinnerung kommt doppelt');
 });
 
+test('funktionen: Umsehen am Handy – Vollbild, Steuerknüppel, zurück', async () => {
+  const { ctx, page, errors } = await open('mobile');
+  const r = await page.evaluate(async () => {
+    const out = {}, wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const btn = document.getElementById('walkbtn'), stick = document.getElementById('stick');
+    out.label = btn.textContent;
+    btn.click(); await wait(400);
+    out.on = document.body.classList.contains('explore') && getComputedStyle(document.getElementById('ui')).display === 'none' && getComputedStyle(stick).display === 'block';
+    out.full = salah.renderer.domElement.clientHeight === window.innerHeight;
+    // Knüppel nach vorn: die Kamera geht in Blickrichtung
+    const b = stick.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const ev = (type, y) => stick.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: cx, clientY: y, bubbles: true }));
+    const z0 = salah.world.worldToLocal(salah.camera.position.clone()).z;
+    stick.setPointerCapture = () => {}; stick.hasPointerCapture = () => true;
+    ev('pointerdown', cy); ev('pointermove', cy - 40);
+    await wait(2500);
+    ev('pointerup', cy - 40);
+    out.moved = z0 - salah.world.worldToLocal(salah.camera.position.clone()).z;
+    out.eye = +salah.camera.position.y.toFixed(2);
+    // In den Szenen (Umre) gibt es kein Umsehen: der Modus endet von selbst
+    btn.click(); await wait(300);
+    out.off = !document.body.classList.contains('explore') && salah.renderer.domElement.clientHeight < window.innerHeight * 0.5;
+    return out;
+  });
+  if (!(/Umsehen/.test(r.label) && r.on && r.full)) throw new Error(`Umsehen startet nicht im Vollbild: ${JSON.stringify(r)}`);
+  if (!(r.moved > 0.3 && r.eye === 1.6)) throw new Error(`Steuerknüppel bewegt die Kamera nicht: ${JSON.stringify(r)}`);
+  if (!(r.off)) throw new Error(`Umsehen lässt sich nicht beenden: ${JSON.stringify(r)}`);
+  if (errors.length) throw new Error(errors.join(' | '));
+  await ctx.close();
+});
+
 test('funktionen: Weiter ohne Tippen – Uhr/Kopfhörer und Hand über der Kamera', async () => {
   // Die Tasten von Uhr und Kopfhörern kommen über die Media Session: Handler mitschreiben und selbst auslösen
   const { ctx, page, errors } = await open('mobile', '', () => {
