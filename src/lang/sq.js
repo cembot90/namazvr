@@ -517,7 +517,7 @@ export default {
   },
   ui: {
     timesSpoken: (n) => (n === 1 ? 'Një herë.' : n === 3 ? 'Tri herë.' : `${n} herë.`),
-    view: { back: '🧍 Pas teje', front: '👁 Nga përpara', side: '↔ Anash' },
+    view: { walk: '🚶 Shëtit', walkHint: 'Tërhiq = shiko përreth · Leva = ec · Prek dyshemenë = shko atje', back: '🧍 Pas teje', front: '👁 Nga përpara', side: '↔ Anash' },
     orbitHint: '👆 Tërhiq: sillu rreth figurës · dy gishta: zmadho · prek dy herë: kthehu', orbitReset: '⟲ Pamja',
     grp: { pray: 'Falu', learn: 'Mëso', explore: 'Zbulo', me: 'Hapësira ime' }, loading: 'Po ngarkohet …',
     vrQiblaFirst: 'Mirë se erdhe! Së pari cakto kiblën – pastaj mihrabi dhe çdo namaz drejtohen në drejtimin e duhur.',

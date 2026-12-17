@@ -1,5 +1,5 @@
 // Offline-Unterstützung: erst das Netz, bei Fehlschlag die gespeicherte Kopie.
-const CACHE = 'salah-v29';
+const CACHE = 'salah-v30';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

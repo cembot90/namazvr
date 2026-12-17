@@ -573,7 +573,7 @@ export default {
   },
   ui: {
     timesSpoken: (n) => (n === 1 ? 'Bir kere.' : `${n} kere.`),
-    view: { back: '🧍 Arkandan', front: '👁 Önden', side: '↔ Yandan' },
+    view: { walk: '🚶 Gez', walkHint: 'Sürükle = etrafa bak · Çubuk = yürü · Zemine dokun = oraya git', back: '🧍 Arkandan', front: '👁 Önden', side: '↔ Yandan' },
     orbitHint: '👆 Sürükle: figürün etrafında dolaş · iki parmak: yakınlaştır · çift dokun: geri', orbitReset: '⟲ Görünüm',
     grp: { pray: 'Namaz', learn: 'Öğren', explore: 'Keşfet', me: 'Bana özel' }, loading: 'Yükleniyor …',
     vrQiblaFirst: 'Hoş geldin! Önce kıbleyi ayarla – böylece mihrap ve her namaz doğru yöne bakar.',

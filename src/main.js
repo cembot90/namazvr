@@ -1578,6 +1578,13 @@ el.addEventListener('pointermove', (e) => {
     drag.moved += Math.abs(dx) + Math.abs(dy);
     drag.x = e.clientX; drag.y = e.clientY;
     if (drag.moved < 12) return;
+    if (explore.on) {
+      // Umsehen: Ziehen dreht den Blick (wie am Computer)
+      yaw += dx * 0.005;
+      pitch = THREE.MathUtils.clamp(pitch + dy * 0.004, -1.2, 1.2);
+      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      return;
+    }
     mobileCam.goal.yaw = mobileCam.yaw -= dx * 0.005;
     mobileCam.goal.pitch = mobileCam.pitch = THREE.MathUtils.clamp(mobileCam.pitch + dy * 0.004, -0.9, 0.7);
     applyOrbit();
@@ -1598,7 +1605,12 @@ el.addEventListener('pointermove', (e) => {
 });
 el.addEventListener('pointercancel', () => { drag = null; });
 el.addEventListener('pointerup', (e) => {
-  if (mobileUI) { drag = null; return; }
+  if (mobileUI) {
+    // Umsehen: kurzes Tippen auf den Boden = dorthin gehen
+    if (explore.on && drag && drag.moved < 12) tapWalk(e);
+    drag = null;
+    return;
+  }
   if (drag && drag.moved < 6 && !mobileUI) {
     setNdc(e);
     const b = panelHit()?.button;
@@ -1710,6 +1722,73 @@ const orbitUI = mobileUI ? (() => {
   box.addEventListener('click', (e) => { if (e.target.closest('[data-near]')) { act('near'); return; } const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); });
   return { box };
 })() : null;
+// Handy: „Umsehen“ – der Raum füllt den Bildschirm. Links der Steuerknüppel zum Gehen, Ziehen = umsehen,
+// auf den Boden tippen = dorthin gehen. Das Gebet läuft dabei weiter (Stimme, Vorbeter).
+const explore = { on: false, x: 0, y: 0, goal: null, marker: null };
+const exploreUI = mobileUI ? (() => {
+  const btn = document.createElement('button');
+  btn.id = 'walkbtn'; btn.type = 'button';
+  const stick = document.createElement('div');
+  stick.id = 'stick';
+  stick.innerHTML = '<i></i>';
+  const hint = document.createElement('div');
+  hint.id = 'walkhint';
+  document.body.append(btn, stick, hint);
+  btn.addEventListener('click', () => setExplore(!explore.on));
+  const knob = stick.firstChild, R = 44;
+  const move = (e) => {
+    const r = stick.getBoundingClientRect();
+    let x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+    const l = Math.hypot(x, y);
+    if (l > R) { x *= R / l; y *= R / l; }
+    explore.x = x / R; explore.y = y / R;
+    knob.style.transform = `translate(${x}px, ${y}px)`;
+  };
+  const end = () => { explore.x = explore.y = 0; knob.style.transform = ''; };
+  stick.addEventListener('pointerdown', (e) => { stick.setPointerCapture(e.pointerId); move(e); e.preventDefault(); });
+  stick.addEventListener('pointermove', (e) => { if (stick.hasPointerCapture(e.pointerId)) move(e); });
+  stick.addEventListener('pointerup', end);
+  stick.addEventListener('pointercancel', end);
+  return { btn, stick, hint };
+})() : null;
+const exploreDir = new THREE.Vector3();
+function setExplore(on) {
+  if (!mobileUI || explore.on === on) return;
+  explore.on = on;
+  explore.goal = null; explore.x = explore.y = 0;
+  if (explore.marker) explore.marker.visible = false;
+  document.body.classList.toggle('explore', on);
+  if (on) {
+    // Von dort losgehen, wo die Kamera gerade ist – in Augenhöhe, mit derselben Blickrichtung
+    camera.getWorldDirection(exploreDir);
+    yaw = Math.atan2(-exploreDir.x, -exploreDir.z);
+    pitch = -0.08;
+    camera.position.y = 1.6;
+    if (!canStand(camera.position)) camera.position.copy(world.localToWorld(new THREE.Vector3(0, 1.6, 0)));
+    exploreUI.hint.textContent = t('ui.view.walkHint');
+    exploreUI.hint.classList.add('show');
+    clearTimeout(explore.hintT);
+    explore.hintT = setTimeout(() => exploreUI.hint.classList.remove('show'), 7000);
+  }
+  layout();
+  if (on) camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  markView();
+}
+// Tippen auf den Boden: Ziel merken (nur innerhalb des Raums), ein goldener Ring zeigt es an
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), floorHit = new THREE.Vector3();
+function tapWalk(e) {
+  setNdc(e);
+  if (!raycaster.ray.intersectPlane(floorPlane, floorHit) || floorHit.distanceTo(camera.position) > 30 || !canStand(floorHit)) return;
+  if (!explore.marker) {
+    explore.marker = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 28), new THREE.MeshBasicMaterial({ color: 0xe6c77f, transparent: true, opacity: 0.9, depthWrite: false }));
+    explore.marker.rotation.x = -Math.PI / 2;
+    scene.add(explore.marker);
+  }
+  explore.goal = floorHit.clone();
+  explore.marker.position.set(floorHit.x, 0.03, floorHit.z);
+  explore.marker.visible = true;
+}
+
 function setView(name) {
   Object.assign(mobileCam.goal, VIEWS[name] || VIEWS.back);
   mobileCam.view = name;
@@ -1717,6 +1796,12 @@ function setView(name) {
 }
 function markView() {
   if (!orbitUI) return;
+  // Umsehen gibt es im Gebetsraum und im Waschraum, nicht auf den Wegen von Umre, Hac und in den Geschichten
+  const canWalk = !state.scene || state.scene === 'miqat';
+  if (explore.on && !canWalk) { setExplore(false); return; }
+  exploreUI.btn.hidden = !canWalk;
+  exploreUI.btn.textContent = explore.on ? '✕' : t('ui.view.walk');
+  exploreUI.btn.setAttribute('aria-label', explore.on ? t('ui.back') : t('ui.view.walk'));
   // Von vorn geht im Waschraum nicht (dort ist die Wand)
   const noFront = state.wuduRoom;
   if (noFront && mobileCam.view === 'front') setView('back');
@@ -1758,6 +1843,8 @@ function closeShot(kind, live = false) {
 }
 
 function aimAtGuide() {
+  // Beim Umsehen bleibt die Kamera, wo man gerade steht
+  if (explore.on) { markView(); return; }
   // Waschraum: von hinten auf die Becken und den Vorbeter
   // Im Gebetsraum: hinter dir, Blick zur Qibla (Mihrab) – der Vorbeter steht vor dir
   const eye = state.wuduRoom ? new THREE.Vector3(0.2, 1.75, 2.2) : cong.group.visible ? new THREE.Vector3(0, 2.3, 3.2) : new THREE.Vector3(0.5, 1.9, 2.4);
@@ -1801,6 +1888,7 @@ function aimAtGuide() {
 const mobileCam = { eye: new THREE.Vector3(), target: new THREE.Vector3(), yaw: 0, pitch: 0, zoom: 1, goal: { yaw: 0, pitch: 0, zoom: 1 }, view: 'back' };
 // Weicher Kameraflug zur gewählten Ansicht
 function stepOrbit(dt) {
+  if (explore.on) return;
   const o = mobileCam, g = o.goal, k = 1 - Math.exp(-dt * 5);
   if (Math.abs(g.yaw - o.yaw) + Math.abs(g.pitch - o.pitch) + Math.abs(g.zoom - o.zoom) < 1e-3) return;
   o.yaw += (g.yaw - o.yaw) * k; o.pitch += (g.pitch - o.pitch) * k; o.zoom += (g.zoom - o.zoom) * k;
@@ -1820,9 +1908,9 @@ function applyOrbit() {
 }
 
 function layout() {
-  const h = mobileUI ? Math.round(window.innerHeight * 0.36) : window.innerHeight;
+  const h = mobileUI && !explore.on ? Math.round(window.innerHeight * 0.36) : window.innerHeight;
   camera.aspect = window.innerWidth / h;
-  camera.fov = mobileUI ? 55 : 70;
+  camera.fov = mobileUI && !explore.on ? 55 : 70;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, h);
   graphics.resize();
@@ -1902,7 +1990,40 @@ function insideMosque(scenePos) {
   return p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ;
 }
 
+// Kann man an dieser Stelle stehen? (im Raum und nicht in einer Säule)
+// Etwas Abstand zu den Wänden, damit die Kamera nicht in Nischen oder Möbel an der Wand gerät
+function canStand(scenePos, pad = 0.7) {
+  const g = onGallery() ? gallery() : null, b = g ? g.bounds : roomBounds();
+  const p = world.worldToLocal(walkTmp.copy(scenePos));
+  const z = g ? p.z + g.z : p.z;
+  if (p.x < b.minX + pad || p.x > b.maxX - pad || z < b.minZ + pad || z > b.maxZ - pad) return false;
+  return !blocked(p.x, p.z, 0.45);
+}
+const walkNext = new THREE.Vector3();
+function walkExplore(dt) {
+  const pos = camera.position, speed = 2.4;
+  if (explore.x || explore.y) {
+    // Steuerknüppel: nach vorn = in Blickrichtung; an Wänden und Säulen entlanggleiten
+    explore.goal = null;
+    if (explore.marker) explore.marker.visible = false;
+    const d = walkNext.set(explore.x, 0, explore.y).applyAxisAngle(UP, yaw).multiplyScalar(speed * dt);
+    const dx = d.x, dz = d.z;
+    for (const [mx, mz] of [[dx, dz], [dx, 0], [0, dz]]) {
+      walkNext.set(pos.x + mx, pos.y, pos.z + mz);
+      if (canStand(walkNext)) { pos.copy(walkNext); break; }
+    }
+    return;
+  }
+  if (!explore.goal) return;
+  const dx = explore.goal.x - pos.x, dz = explore.goal.z - pos.z, dist = Math.hypot(dx, dz);
+  const step = Math.min(dist, speed * dt);
+  if (dist > 0.08) walkNext.set(pos.x + (dx / dist) * step, pos.y, pos.z + (dz / dist) * step);
+  if (dist <= 0.08 || !canStand(walkNext)) { explore.goal = null; explore.marker.visible = false; return; }
+  pos.copy(walkNext);
+}
+
 function walk(dt) {
+  if (explore.on && !state.ar) { walkExplore(dt); return; }
   if (state.ar || mobileUI || pilgrimActive()) return;
   const dir = new THREE.Vector3();
   let speed = 1.6;

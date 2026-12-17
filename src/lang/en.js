@@ -508,7 +508,7 @@ export default {
   },
   ui: {
     timesSpoken: (n) => (n === 1 ? 'Once.' : n === 3 ? 'Three times.' : `${n} times.`),
-    view: { back: '🧍 Behind you', front: '👁 Front', side: '↔ Side' },
+    view: { walk: '🚶 Look around', walkHint: 'Drag = look · Stick = walk · Tap the floor = go there', back: '🧍 Behind you', front: '👁 Front', side: '↔ Side' },
     orbitHint: '👆 Drag: walk around the figure · two fingers: zoom · double-tap: reset', orbitReset: '⟲ View',
     grp: { pray: 'Pray', learn: 'Learn', explore: 'Explore', me: 'My space' }, loading: 'Loading …',
     vrQiblaFirst: 'Welcome! First set the qibla – then the mihrab and every prayer face the right direction.',

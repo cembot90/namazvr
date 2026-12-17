@@ -517,7 +517,7 @@ export default {
   },
   ui: {
     timesSpoken: (n) => (n === 1 ? 'Satu kali.' : n === 3 ? 'Tiga kali.' : `${n} kali.`),
-    view: { back: '🧍 Di belakangmu', front: '👁 Dari depan', side: '↔ Samping' },
+    view: { walk: '🚶 Jelajahi', walkHint: 'Geser = melihat sekitar · Tuas = berjalan · Ketuk lantai = ke sana', back: '🧍 Di belakangmu', front: '👁 Dari depan', side: '↔ Samping' },
     orbitHint: '👆 Geser: berjalan mengelilingi figur · dua jari: perbesar · ketuk dua kali: kembali', orbitReset: '⟲ Tampilan',
     grp: { pray: 'Salat', learn: 'Belajar', explore: 'Jelajahi', me: 'Ruang saya' }, loading: 'Memuat …',
     vrQiblaFirst: 'Selamat datang! Atur kiblat terlebih dahulu – lalu mihrab dan setiap salat akan menghadap ke arah yang benar.',

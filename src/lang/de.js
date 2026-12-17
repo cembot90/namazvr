@@ -517,7 +517,7 @@ export default {
   },
   ui: {
     timesSpoken: (n) => (n === 1 ? 'Einmal.' : n === 3 ? 'Dreimal.' : `${n} Mal.`),
-    view: { back: '🧍 Hinter dir', front: '👁 Von vorn', side: '↔ Seite' },
+    view: { walk: '🚶 Umsehen', walkHint: 'Ziehen = umsehen · Knüppel = gehen · Boden antippen = dorthin gehen', back: '🧍 Hinter dir', front: '👁 Von vorn', side: '↔ Seite' },
     orbitHint: '👆 Ziehen: um die Figur herumgehen · zwei Finger: zoomen · doppelt tippen: zurück', orbitReset: '⟲ Ansicht',
     grp: { pray: 'Beten', learn: 'Lernen', explore: 'Entdecken', me: 'Mein Bereich' }, loading: 'Wird geladen …',
     vrQiblaFirst: 'Willkommen! Stell zuerst die Qibla ein – dann zeigt der Mihrab und jedes Gebet in die richtige Richtung.',

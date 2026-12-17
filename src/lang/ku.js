@@ -517,7 +517,7 @@ export default {
   },
   ui: {
     timesSpoken: (n) => (n === 1 ? 'Carekê.' : n === 3 ? 'Sê caran.' : `${n} caran.`),
-    view: { back: '🧍 Li pişt te', front: '👁 Ji pêş', side: '↔ Kêlek' },
+    view: { walk: '🚶 Bigere', walkHint: 'Bikişîne = li dora xwe binêre · Dest = bimeşe · Li erdê bixe = here wir', back: '🧍 Li pişt te', front: '👁 Ji pêş', side: '↔ Kêlek' },
     orbitHint: '👆 Bikişîne: li dora fîgurê bigere · du tilî: mezin/biçûk bike · du caran bitikîne: vegere', orbitReset: '⟲ Dîmen',
     grp: { pray: 'Nimêj', learn: 'Hînbûn', explore: 'Keşf bike', me: 'Beşa min' }, loading: 'Tê barkirin …',
     vrQiblaFirst: 'Bi xêr hatî! Pêşî qibleyê eyar bike – wê demê mihrab û her nimêj ber bi aliyê rast ve ne.',

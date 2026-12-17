@@ -525,7 +525,7 @@ export default {
   },
   ui: {
     timesSpoken: (n) => (n === 1 ? 'Jednom.' : n === 3 ? 'Tri puta.' : `${n} puta.`),
-    view: { back: '🧍 Iza tebe', front: '👁 Sprijeda', side: '↔ Sa strane' },
+    view: { walk: '🚶 Razgledaj', walkHint: 'Povuci = razgledaj · Palica = hodaj · Dodirni pod = idi tamo', back: '🧍 Iza tebe', front: '👁 Sprijeda', side: '↔ Sa strane' },
     orbitHint: '👆 Povuci: obiđi oko figure · dva prsta: zumiraj · dvaput dodirni: nazad', orbitReset: '⟲ Pogled',
     grp: { pray: 'Klanjanje', learn: 'Učenje', explore: 'Otkrivanje', me: 'Moj prostor' }, loading: 'Učitava se …',
     vrQiblaFirst: 'Dobro došao! Najprije podesi kiblu – tada mihrab i svaki namaz gledaju u pravom smjeru.',
