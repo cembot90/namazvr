@@ -368,7 +368,7 @@ export class MobileUI {
       ${toggle(t('ui.beginner'), t('ui.beginnerSubShort'), 'beginner', v.beginner)}
       ${toggle(t('ui.spiritual'), t('ui.spiritualSubShort'), 'spiritual', v.spiritual)}
       <div class="grid2">${btn(t('voice.btn'), 'voice', { cls: 'primary' })}${btn(t('rem.btn'), 'remind', { cls: 'primary' })}</div>
-      ${btn(`${t('gfx.btn')}: ${v.gfxLevel >= 2 ? t('gfx.high') : t('gfx.normal')}${v.gfxLevel < (v.gfxHigh ? 3 : 1) ? ' ↓' : ''}`, 'gfx', { cls: `wide ${v.gfxHigh ? 'active' : ''}` })}
+      ${btn(`${t('gfx.btn')}: ${v.gfxLevel >= 2 ? t('gfx.high') : t('gfx.normal')}${v.gfxLevel < v.gfxCap ? ' ↓' : ''}`, 'gfx', { cls: `wide ${v.gfxHigh ? 'active' : ''}` })}
       ${toggle(t('gfx.faces'), t('gfx.facesSub'), 'faces', v.faces)}
       ${toggle(t('comfort.big'), t('comfort.bigSub'), 'big', v.big)}
       ${toggle(t('comfort.calm'), t('comfort.calmSub'), 'calmmode', v.calm)}

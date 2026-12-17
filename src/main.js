@@ -820,7 +820,7 @@ function view() {
     case 'parents':
       return { type: 'parents', list: profiles.map((p) => parentReport(p, p.id === profileId ? state.progress : loadProgress(p.id))) };
     case 'settings':
-      return { type: 'settings', gfxHigh: graphics.high, gfxLevel: graphics.level, faces: store.get('faces', true),
+      return { type: 'settings', gfxHigh: graphics.high, gfxLevel: graphics.level, gfxCap: graphics.cap, faces: store.get('faces', true),
         big: state.big, calm: state.quiet,
         remoteMedia: state.remoteMedia, remoteCam: state.remoteCam, mediaOk: mediaRemote.supported, camOk: handWave.supported, langs: LANGS, lang: getLang(), madhabs: MADHABS, madhab: madhab(), beginner: state.beginner, gender: state.gender, spiritual: state.spiritual };
     case 'learn': {
@@ -1305,7 +1305,7 @@ function act(action) {
     case 'walkalong': state.walkAlong = !state.walkAlong; store.set('walkAlong', state.walkAlong); break;
     case 'gfx':
       // Hat die App selbst heruntergeregelt, stellt der Knopf zuerst die gewählte Qualität wieder her
-      graphics.setQuality(graphics.level < (graphics.high ? 3 : 1) ? graphics.high : !graphics.high);
+      graphics.setQuality(graphics.level < graphics.cap ? graphics.high : !graphics.high);
       store.set('gfxHigh', graphics.high); store.set('gfxLevel', null);
       break;
     case 'rmedia': state.remoteMedia = !state.remoteMedia; store.set('remoteMedia', state.remoteMedia); break;
@@ -1954,6 +1954,7 @@ if (mobileUI) {
 window.addEventListener('resize', layout);
 // Nachbearbeitung: am Handy nur das Leuchten, am Computer auch Kontaktschatten
 graphics.usePost(camera, { ao: !mobileUI });
+if (mobileUI && !/[?&]post\b/.test(location.search)) graphics.setMax(2);
 
 // Kopf in VR (bzw. Desktop-Kamera): Höhe über dem Boden, Neigung, Drehung gegenüber der Qibla.
 const headPos = new THREE.Vector3(), headDir = new THREE.Vector3();
@@ -2204,6 +2205,7 @@ function drawInset() {
   for (const [m, v] of hide) m.visible = v;
 }
 
+const calm = { t: 0 };
 // --- Loop ---
 const clock = new THREE.Clock();
 let lastMinute = Math.floor(Date.now() / 60000);
@@ -2291,9 +2293,22 @@ renderer.setAnimationLoop(() => {
     else setWater(!!st && st.wudu !== 'heart' && st.variant !== 'tayammum', clock.elapsedTime, [0, ...(arrived(guide) ? [1.1] : [])]);
   }
   updateCloseup();
+  graphics.govern();
+  // Handy: Solange nichts läuft (Menü und Seiten, kein Ablauf, niemand geht, Kamera steht), genügen 20 Bilder pro Sekunde –
+  // das schont Akku und Grafikchip, und das Blättern in der Bedienung bleibt flüssig.
+  if (mobileUI && calmScene()) {
+    calm.t += dt;
+    if (calm.t < 0.05) return;
+    calm.t = 0;
+  }
   graphics.render(camera);
   drawInset();
 });
+function calmScene() {
+  if (['step', 'calm', 'tasbih'].includes(state.view) || explore.on || movers.size || drag || state.scene) return false;
+  const o = mobileCam, g = o.goal;
+  return Math.abs(g.yaw - o.yaw) + Math.abs(g.pitch - o.pitch) + Math.abs(g.zoom - o.zoom) < 1e-3;
+}
 
 // ?debug stellt Hilfsobjekte für Tests in der Konsole bereit.
 if (new URLSearchParams(location.search).has('debug')) window.salah = { act, guide, cong, camera, state, panel, card, banner, world, env, setAR, view, voices, ambience, renderer, scene, graphics };

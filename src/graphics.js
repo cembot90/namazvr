@@ -89,7 +89,6 @@ export class Graphics {
   render(camera) {
     const r = this.renderer;
     this.camera ||= camera;
-    this.govern();
     if (this.level < 3 || this.lite || this.software || r.xr.isPresenting) { r.render(this.scene, camera); return; }
     if (!this.composer && !this.postFailed) {
       try { this.buildPost(); } catch { this.postFailed = true; }
@@ -103,7 +102,7 @@ export class Graphics {
   // Eine gemerkte Stufe startet beim nächsten Mal eine Stufe höher – ein Fehlgriff heilt sich so von selbst.
   setQuality(high, saved = null) {
     this.high = high;
-    const cap = high ? 3 : 1;
+    const cap = Math.min(high ? 3 : 1, this.maxLevel ?? 3);
     this.gov.off = false;
     this.setLevel(Math.min(cap, saved == null ? cap : saved + 1));
   }
@@ -122,6 +121,15 @@ export class Graphics {
     if (recompile) this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
     this.pause(5);
   }
+
+  // Obergrenze je Gerät: am Handy keine Nachbearbeitung (kostet dort am meisten und fällt auf dem kleinen Bild kaum auf)
+  setMax(max) {
+    this.maxLevel = max;
+    if (this.level > max) this.setLevel(max);
+  }
+
+  // Die gewählte Qualität als Stufe (für die Anzeige „↓“ und den Grafik-Knopf)
+  get cap() { return Math.min(this.high ? 3 : 1, this.maxLevel ?? 3); }
 
   applyRatio() {
     const max = [1, 1.5, 1.5, 2][this.level];
@@ -170,7 +178,7 @@ export class Graphics {
       if (fps < before * 1.15) {
         g.off = true;
         this.setLevel(from);
-        this.onLevel?.(from === (this.high ? 3 : 1) ? null : from);
+        this.onLevel?.(from === this.cap ? null : from);
         return;
       }
       this.onLevel?.(this.level);

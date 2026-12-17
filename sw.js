@@ -1,5 +1,5 @@
 // Offline-Unterstützung: erst das Netz, bei Fehlschlag die gespeicherte Kopie.
-const CACHE = 'salah-v30';
+const CACHE = 'salah-v31';
 
 self.addEventListener('install', () => self.skipWaiting());
 // Beim Aktivieren die Kopien älterer Versionen löschen (sonst wächst der Speicher mit jeder Version)
