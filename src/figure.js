@@ -352,6 +352,17 @@ function merged(parts) {
     return c;
   }));
 }
+// Nase aus einer Kugel geformt: oben schmal und flach (Nasenwurzel), unten breiter und vortretend (Spitze, Flügel)
+function noseGeo() {
+  const g = new THREE.SphereGeometry(1, 20, 16), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (1 - y) / 2;
+    const k = t * t * (3 - 2 * t);
+    p.setXYZ(i, x * (0.4 + 0.6 * k), y, z > 0 ? z * (0.28 + 0.72 * Math.sin(Math.min(1, t * 1.2) * Math.PI / 2)) : z * 0.3);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 const BLOB = {};
 const HAIRS = [0x2b1d14, 0x1c1512, 0x3a2a1c, 0x4a3524, 0x6e6a66, 0x9a968f];
 const darker = (hex, k = 0.82) => new THREE.Color(hex).multiplyScalar(k).getHex();
@@ -410,8 +421,8 @@ export class Guide {
       [new THREE.SphereGeometry(0.072, 20, 14), [0, 0.072, 0.022], [0, 0, 0], [0.98, 1, 1.02]],
       [new THREE.SphereGeometry(0.022, 10, 8), [0.094, 0.125, -0.005], [0, 0, 0], [0.45, 1.25, 0.9]],
       [new THREE.SphereGeometry(0.022, 10, 8), [-0.094, 0.125, -0.005], [0, 0, 0], [0.45, 1.25, 0.9]],
-      [new THREE.SphereGeometry(0.02, 10, 8), [0, 0.112, 0.102], [0, 0, 0], [0.85, 1.5, 1]],
-      [new THREE.SphereGeometry(0.014, 8, 6), [0, 0.097, 0.108], [0, 0, 0], [1.5, 0.8, 0.9]],
+      // Nase: eine einzige weiche Form – schmal zwischen den Brauen, nach unten breiter und weiter vorn, runde Spitze
+      [noseGeo(), [0, 0.114, 0.097], [-0.1, 0, 0], [0.0115, 0.023, 0.019]],
     ])), skin);
     // Gesicht: gesenkter, ruhiger Blick (Augen fast geschlossen), Brauen, Mund
     const faceMat = mat(0x2a1d17, 0.7);
