@@ -22,7 +22,11 @@ export function envFor(scene, night) {
 }
 
 export class Graphics {
-  constructor(renderer, scene, world, high) {
+  // saved: zuletzt automatisch gewählte Stufe (0–3); onLevel(stufe) meldet eine Änderung zum Merken
+  constructor(renderer, scene, world, high, saved = null, onLevel = null) {
+    this.onLevel = onLevel;
+    this.saved = saved;
+    this.gov = { t: 0, n: 0, wait: 5, bad: 0 };
     this.renderer = renderer;
     this.scene = scene;
     this.world = world;
@@ -48,7 +52,7 @@ export class Graphics {
     sun.shadow.normalBias = 0.02;
     world.add(sun, sun.target);
     this.sun = sun;
-    this.setQuality(high);
+    this.setQuality(high, saved);
   }
 
   // Nachbearbeitung bei „Hoch“ (nicht in der Brille – dort zählt jede Millisekunde):
@@ -58,7 +62,7 @@ export class Graphics {
 
   buildPost() {
     const r = this.renderer, size = r.getSize(new THREE.Vector2());
-    const target = new THREE.WebGLRenderTarget(size.x * r.getPixelRatio(), size.y * r.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
+    const target = new THREE.WebGLRenderTarget(size.x * r.getPixelRatio(), size.y * r.getPixelRatio(), { type: THREE.HalfFloatType, samples: this.ao ? 4 : 2 });
     const c = new EffectComposer(r, target);
     c.addPass(new RenderPass(this.scene, this.camera));
     if (this.ao) {
@@ -85,7 +89,8 @@ export class Graphics {
   render(camera) {
     const r = this.renderer;
     this.camera ||= camera;
-    if (!this.high || this.software || r.xr.isPresenting) { r.render(this.scene, camera); return; }
+    this.govern();
+    if (this.level < 3 || this.software || r.xr.isPresenting) { r.render(this.scene, camera); return; }
     if (!this.composer && !this.postFailed) {
       try { this.buildPost(); } catch { this.postFailed = true; }
     }
@@ -93,15 +98,61 @@ export class Graphics {
     this.composer.render();
   }
 
-  setQuality(high) {
+  // Stufen: 3 = Schatten + Nachbearbeitung, 2 = Schatten, 1 = ohne Schatten, 0 = sparsam (weniger Pixel, keine Reliefs, keine Nachtlampen).
+  // „Hoch“ erlaubt bis Stufe 3, „Normal“ bis Stufe 1; darunter regelt die App selbst herunter, wenn das Gerät nicht mitkommt.
+  setQuality(high, level = null) {
     this.high = high;
-    this.renderer.shadowMap.enabled = high;
-    this.sun.castShadow = high;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 2 : 1.5));
-    this.resize();
-    // Materialien neu übersetzen lassen (Schatten an/aus)
-    this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
+    const cap = high ? 3 : 1;
+    this.setLevel(Math.min(cap, level ?? cap));
   }
+
+  setLevel(level) {
+    const r = this.renderer, shadows = level >= 2, lightsChanged = (level === 0) !== (this.level === 0);
+    const recompile = shadows !== r.shadowMap.enabled || lightsChanged || this.level === undefined;
+    this.level = level;
+    r.shadowMap.enabled = shadows;
+    this.sun.castShadow = shadows;
+    r.setPixelRatio(Math.min(window.devicePixelRatio, [1, 1.5, 1.5, 2][level]));
+    this.resize();
+    this.applyFx();
+    // Materialien neu übersetzen lassen (Schatten, Lichter, Reliefs an/aus)
+    if (recompile) this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
+    Object.assign(this.gov, { t: 0, n: 0, wait: 5, bad: 0 });
+  }
+
+  // Sparstufe: Reliefs (Teppichflor, Putz) und die Nachtlampen kosten pro Bildpunkt – dort weglassen
+  applyFx() {
+    const low = this.level === 0;
+    this.scene.traverse((o) => {
+      for (const m of [].concat(o.material || [])) {
+        if (low && m.bumpMap) { m.userData.bump = m.bumpMap; m.bumpMap = null; m.needsUpdate = true; }
+        else if (!low && m.userData?.bump) { m.bumpMap = m.userData.bump; m.userData.bump = null; m.needsUpdate = true; }
+      }
+    });
+    for (const l of this.nightLamps || []) l.visible = !low;
+  }
+
+  // Selbstregelung: Bildrate in Fenstern von 2,5 s messen; zweimal hintereinander zu langsam → eine Stufe sparsamer.
+  // Hoch geregelt wird nicht von selbst (kein Hin und Her); der Grafik-Knopf in den Einstellungen setzt zurück.
+  govern() {
+    const g = this.gov, now = performance.now();
+    const dt = (now - (g.last ?? now)) / 1000;
+    g.last = now;
+    if (this.software || this.level === 0 || document.hidden || dt > 0.5) { g.t = 0; g.n = 0; return; }
+    if (g.wait > 0) { g.wait -= dt; return; }
+    g.t += dt; g.n++;
+    if (g.t < 2.5) return;
+    const fps = g.n / g.t, xr = this.renderer.xr.isPresenting;
+    g.t = 0; g.n = 0;
+    if (fps >= (xr ? 55 : 42)) { g.bad = 0; return; }
+    if (++g.bad < 2) return;
+    // In der Brille gibt es weder Nachbearbeitung noch (meist) Schatten: gleich dorthin, wo es etwas bringt
+    this.setLevel(xr && this.level > 1 ? 1 : this.level - 1);
+    this.onLevel?.(this.level);
+  }
+
+  // Nach einem Umbau (neuer Raum) kurz nicht messen – das Übersetzen der Materialien ruckelt einmalig
+  pause(s = 4) { Object.assign(this.gov, { t: 0, n: 0, wait: s, bad: 0 }); }
 
   async setEnv(name) {
     if (this.name === name) return;
@@ -145,6 +196,8 @@ export class Graphics {
         this.nightLamps.push(l);
       }
     }
+    this.applyFx();
+    this.pause();
     this.scene.fog = indoor ? new THREE.FogExp2(night ? 0x171310 : 0xeadcc4, night ? 0.022 : 0.012) : null;
   }
 

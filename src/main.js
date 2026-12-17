@@ -85,7 +85,7 @@ world.add(compass, userRug, guideRug);
 
 // Bildqualität: auf der Quest „Normal“ (ohne Schatten), sonst „Hoch“
 const onQuest = /OculusBrowser|Quest/i.test(navigator.userAgent);
-const graphics = new Graphics(renderer, scene, world, store.get('gfxHigh', !onQuest));
+const graphics = new Graphics(renderer, scene, world, store.get('gfxHigh', !onQuest), store.get('gfxLevel', null), (l) => store.set('gfxLevel', l));
 
 // Gesichter der Figuren lassen sich in den Einstellungen ausblenden
 setFaces(store.get('faces', true));
@@ -1303,7 +1303,7 @@ function act(action) {
     case 'saynext': state.saying = (state.saying + 1) % SAYINGS; break;
     case 'sayprev': state.saying = (state.saying + SAYINGS - 1) % SAYINGS; break;
     case 'walkalong': state.walkAlong = !state.walkAlong; store.set('walkAlong', state.walkAlong); break;
-    case 'gfx': graphics.setQuality(!graphics.high); store.set('gfxHigh', graphics.high); break;
+    case 'gfx': graphics.setQuality(!graphics.high); store.set('gfxHigh', graphics.high); store.set('gfxLevel', null); break;
     case 'rmedia': state.remoteMedia = !state.remoteMedia; store.set('remoteMedia', state.remoteMedia); break;
     case 'rcam': state.remoteCam = !state.remoteCam; store.set('remoteCam', state.remoteCam); break;
     case 'faces': { const on = !store.get('faces', true); store.set('faces', on); setFaces(on); break; }
@@ -2030,7 +2030,7 @@ function updateCloseup() {
     return;
   }
   // In der Brille nur jedes zweite Bild neu aufnehmen (spart Leistung)
-  if (closeup.frame++ % 2) return;
+  if (closeup.frame++ % (graphics.level > 1 ? 2 : 3)) return;
   const sh = closeShot(kind);
   closeup.cam.position.lerp(sh.eye, closeup.kind === kind ? 0.12 : 1);
   closeup.kind = kind;
@@ -2164,7 +2164,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // ?debug stellt Hilfsobjekte für Tests in der Konsole bereit.
-if (new URLSearchParams(location.search).has('debug')) window.salah = { act, guide, cong, camera, state, panel, card, banner, world, env, setAR, view, voices, ambience };
+if (new URLSearchParams(location.search).has('debug')) window.salah = { act, guide, cong, camera, state, panel, card, banner, world, env, setAR, view, voices, ambience, renderer, scene, graphics };
 
 camera.rotation.set(pitch, yaw, 0, 'YXZ');
 guide.setGender(state.gender);
