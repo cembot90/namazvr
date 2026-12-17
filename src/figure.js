@@ -354,7 +354,7 @@ function merged(parts) {
 }
 // Kopf aus einem Guss: oben der Schädel (unverändert, damit Mütze, Haar und Kopftuch passen), nach unten läuft er
 // weich in Wangen und Kinn aus – ohne Kante zwischen Schädel und Kiefer
-function headGeo() {
+function headGeo(taper = 0.4) {
   const g = new THREE.SphereGeometry(1, 36, 28), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -362,11 +362,21 @@ function headGeo() {
     const u = -y, flat = Math.sqrt(Math.max(1e-6, 1 - u * u));
     // vollere Wangen als bei einer Kugel, zum Kinn hin schmaler; hinten zum Nacken eingezogen
     const k = (1 - u ** 2.8) ** (1 / 2.8) / flat;
-    p.setXYZ(i, x * k * 0.0945 * (1 - 0.4 * u ** 1.3), 0.135 - u * 0.135, z * k * 0.105 * (z > 0 ? 1 - 0.06 * u : 1 - 0.55 * u ** 1.3));
+    p.setXYZ(i, x * k * 0.0945 * (1 - taper * u ** 1.3), 0.135 - u * 0.135, z * k * 0.105 * (z > 0 ? 1 - 0.06 * u : 1 - 0.55 * u ** 1.3));
   }
   g.computeVertexNormals();
   return g;
 }
+// Verschiedene Gesichter: jede Figur wählt je eine Variante für Kinn, Nase, Augen, Brauen und Mund (3·4·3·3·3 = 324 Gesichter).
+// Die Formen werden je Variante nur einmal gebaut und von allen Figuren geteilt.
+const LOOKS = {
+  jaw: [0.4, 0.33, 0.46], // wie stark das Gesicht zum Kinn schmaler wird
+  nose: [[0.0115, 0.023, 0.019, 0.114], [0.0135, 0.0205, 0.018, 0.113], [0.0102, 0.026, 0.021, 0.115], [0.0108, 0.0175, 0.0165, 0.109]], // Breite, Höhe, Tiefe, Lage
+  eye: [[0.017, 1.9, 0.036], [0.022, 1.4, 0.037], [0.014, 2.1, 0.034]], // Bogenradius, Bogenlänge, Augenabstand
+  brow: [[0.04, 0.0028, 0.72, 0.1], [0.05, 0.0036, 0.56, 0.03], [0.03, 0.0023, 0.95, 0.14]], // Radius, Stärke, Länge, Neigung
+  mouth: [[0.034, 0.78], [0.03, 1.02], [0.04, 0.56]], // Bogenradius, Bogenlänge
+};
+const LOOK_KEYS = ['jaw', 'nose', 'eye', 'brow', 'mouth'];
 // Nase aus einer Kugel geformt: oben schmal und flach (Nasenwurzel), unten breiter und vortretend (Spitze, Flügel)
 function noseGeo() {
   const g = new THREE.SphereGeometry(1, 20, 16), p = g.attributes.position;
@@ -386,7 +396,10 @@ export class Guide {
   // robe/skin/scarf: Farben, cap: Gebetsmütze bei Männern, scale: Körpergröße
   // beard: Bart bei Männern, build: Statur (schmal < 1 < kräftig) – ohne Angabe bei jeder Figur etwas anders
   constructor({ robe: robeColor = 0xddd6c4, skin: skinColor = 0xc9a988, scarf: scarfColor = 0x5f7f86, cap: capOn = true, scale = 1,
-    hair: hairColor = HAIRS[Math.floor(Math.random() * HAIRS.length)], beard = Math.random() < 0.65, build = 0.94 + Math.random() * 0.18 } = {}) {
+    hair: hairColor = HAIRS[Math.floor(Math.random() * HAIRS.length)], beard = Math.random() < 0.65, build = 0.94 + Math.random() * 0.18,
+    face = LOOK_KEYS.map(() => Math.random()) } = {}) {
+    // face: je Merkmal eine Zahl 0…1 (Kinn, Nase, Augen, Brauen, Mund) – ohne Angabe bekommt jede Figur ein eigenes Gesicht
+    const look = Object.fromEntries(LOOK_KEYS.map((k, i) => [k, Math.min(LOOKS[k].length - 1, Math.floor((face[i] ?? 0) * LOOKS[k].length))]));
     this.group = new THREE.Group();
     this.group.scale.setScalar(scale);
     this.capOn = capOn;
@@ -431,21 +444,24 @@ export class Guide {
     const neck = new THREE.Mesh(geo('neck2', () => new THREE.CylinderGeometry(0.046, 0.056, 0.1, 14)), skin);
     neck.position.y = 0.02;
     // Kopf: Schädel und Kiefer als eine Form, dazu Ohren und Nase
-    const headMesh = new THREE.Mesh(geo('head3', () => merged([
-      [headGeo()],
+    const [nw, nh, nd, ny] = LOOKS.nose[look.nose];
+    const headMesh = new THREE.Mesh(geo(`head4-${look.jaw}-${look.nose}`, () => merged([
+      [headGeo(LOOKS.jaw[look.jaw])],
       [new THREE.SphereGeometry(0.022, 10, 8), [0.094, 0.125, -0.005], [0, 0, 0], [0.45, 1.25, 0.9]],
       [new THREE.SphereGeometry(0.022, 10, 8), [-0.094, 0.125, -0.005], [0, 0, 0], [0.45, 1.25, 0.9]],
       // Nase: eine einzige weiche Form – schmal zwischen den Brauen, nach unten breiter und weiter vorn, runde Spitze
-      [noseGeo(), [0, 0.114, 0.097], [-0.1, 0, 0], [0.0115, 0.023, 0.019]],
+      [noseGeo(), [0, ny, 0.097], [-0.1, 0, 0], [nw, nh, nd]],
     ])), skin);
-    // Gesicht: gesenkter, ruhiger Blick (Augen fast geschlossen), Brauen, Mund
+    // Gesicht: gesenkter, ruhiger Blick (Augen geschlossen), Brauen, Mund
     const faceMat = mat(0x2a1d17, 0.7);
-    // Augen: geschlossene Lider als sanfter Bogen (ruhiger, gesenkter Blick), darüber leicht geschwungene Brauen
-    const lid = (sx) => [new THREE.TorusGeometry(0.017, 0.0022, 6, 14, 1.9), [0.036 * sx, 0.143, 0.0992], [0.1, 0.36 * sx, Math.PI + (Math.PI - 1.9) / 2], [1, 1, 0.7]];
-    const brow = (sx) => [new THREE.TorusGeometry(0.04, 0.0028, 6, 12, 0.72), [0.036 * sx, 0.116, 0.0945], [0.12, 0.36 * sx, (Math.PI - 0.72) / 2 - 0.1 * sx], [1, 1, 0.7]];
-    const eyes = new THREE.Mesh(geo('faceDark4', () => merged([lid(1), lid(-1), brow(1), brow(-1)])), faceMat);
+    // Augen: geschlossene Lider als sanfter Bogen, darüber leicht geschwungene Brauen
+    const [er, ea, ex] = LOOKS.eye[look.eye], [br, bt, ba, btilt] = LOOKS.brow[look.brow];
+    const lid = (sx) => [new THREE.TorusGeometry(er, 0.0022, 6, 14, ea), [ex * sx, 0.126 + er, 0.0992], [0.1, 0.36 * sx, Math.PI + (Math.PI - ea) / 2], [1, 1, 0.7]];
+    const brow = (sx) => [new THREE.TorusGeometry(br, bt, 6, 12, ba), [ex * sx, 0.156 - br, 0.0945], [0.12, 0.36 * sx, (Math.PI - ba) / 2 - btilt * sx], [1, 1, 0.7]];
+    const eyes = new THREE.Mesh(geo(`eyes-${look.eye}-${look.brow}`, () => merged([lid(1), lid(-1), brow(1), brow(-1)])), faceMat);
     // Mund: ein feiner Bogen, ganz leicht lächelnd
-    const mouth = new THREE.Mesh(geo('mouth4', () => merged([[new THREE.TorusGeometry(0.034, 0.0027, 6, 14, 0.78), [0, 0.105, 0.0985], [0.08, 0, Math.PI + (Math.PI - 0.78) / 2], [1, 1, 0.7]]])), mat(darker(skinColor, 0.42), 0.7));
+    const [mr, ma] = LOOKS.mouth[look.mouth];
+    const mouth = new THREE.Mesh(geo(`mouth-${look.mouth}`, () => merged([[new THREE.TorusGeometry(mr, 0.0027, 6, 14, ma), [0, 0.071 + mr, 0.0985], [0.08, 0, Math.PI + (Math.PI - ma) / 2], [1, 1, 0.7]]])), mat(darker(skinColor, 0.42), 0.7));
     this.face = new THREE.Group();
     this.face.add(eyes, mouth);
     const cap = new THREE.Mesh(geo('cap2', () => new THREE.SphereGeometry(0.108, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2.35)), capMat);

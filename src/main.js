@@ -89,7 +89,7 @@ const graphics = new Graphics(renderer, scene, world, store.get('gfxHigh', !onQu
 
 // Gesichter der Figuren lassen sich in den Einstellungen ausblenden
 setFaces(store.get('faces', true));
-const guide = new Guide({ beard: true, build: 1, hair: 0x2b1d14 });
+const guide = new Guide({ beard: true, build: 1, hair: 0x2b1d14, face: [0, 0, 0, 0, 0] });
 guide.group.position.set(1.5, 0, -1.5);
 guide.group.rotation.y = Math.PI;
 world.add(guide.group);
