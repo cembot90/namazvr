@@ -9,6 +9,8 @@ export const PIPER = {
   de: { id: 'de_DE-thorsten-medium', dir: 'de/de_DE/thorsten/medium', name: 'Thorsten', mb: 63, license: 'CC0 1.0' },
   tr: { id: 'tr_TR-dfki-medium', dir: 'tr/tr_TR/dfki/medium', name: 'DFKI', mb: 63 },
   ar: { id: 'ar_JO-kareem-medium', dir: 'ar/ar_JO/kareem/medium', name: 'Kareem', mb: 63 },
+  // Für Bosnisch gibt es keine eigene freie Stimme: die serbische liest lateinische Schrift mit denselben Lauten
+  bs: { id: 'sr_RS-serbski_institut-medium', dir: 'sr/sr_RS/serbski_institut/medium', name: 'Serbski institut (srpski)', mb: 77 },
 };
 for (const v of Object.values(PIPER)) {
   v.url = `${HF}/resolve/main/${v.dir}/${v.id}.onnx`;
@@ -20,6 +22,14 @@ export const SAMPLES = {
   de: 'Assalāmu ʿalaikum. Ich lese dir jeden Schritt des Gebets vor.',
   tr: 'Esselâmü aleyküm. Namazın her adımını sana okuyacağım.',
   ar: 'السَّلَامُ عَلَيْكُمْ. سَأَقْرَأُ لَكَ كُلَّ خُطْوَةٍ مِنَ الصَّلَاةِ.',
+  bs: 'Esselamu alejkum. Čitat ću ti svaki korak namaza.',
+};
+// Stimmen des Geräts, die eine Sprache lesen können: die eigene oder eine ähnliche (z. B. Kroatisch für Bosnisch)
+const voiceCodes = (lang) => [lang, ...(LANGS.find((l) => l.speech === lang)?.voiceAlt || [])];
+const deviceVoice = (lang) => {
+  const all = window.speechSynthesis.getVoices();
+  for (const code of voiceCodes(lang)) { const v = all.find((x) => x.lang?.toLowerCase().startsWith(code)); if (v) return v; }
+  return null;
 };
 
 const CACHE = 'salah-voices-v1';
@@ -146,16 +156,14 @@ export class Voices {
     if (this.usesPiper(lang)) return true;
     if (lang === 'ar' && this.rec?.size) return true;
     if (!hasSystem()) return false;
-    const voices = window.speechSynthesis.getVoices();
-    return voices.some((v) => v.lang?.toLowerCase().startsWith(lang));
+    return !!deviceVoice(lang);
   }
 
   // Während die Gerätestimmen noch laden, nicht „fehlt“ melden
   missing(lang) {
     if (this.usesPiper(lang)) return false;
     if (!hasSystem()) return true;
-    const voices = window.speechSynthesis.getVoices();
-    return voices.length > 0 && !voices.some((v) => v.lang?.toLowerCase().startsWith(lang));
+    return window.speechSynthesis.getVoices().length > 0 && !deviceVoice(lang);
   }
 
   download(lang) {
@@ -219,12 +227,10 @@ export class Voices {
     if (!hasSystem()) return Promise.resolve(false);
     const synth = window.speechSynthesis;
     // Eigene Stimme der Sprache, sonst eine ähnliche (z. B. Kroatisch für Bosnisch)
-    const all = synth.getVoices();
-    const alt = LANGS.find((l) => l.speech === lang)?.voiceAlt || [];
-    let voice = null;
-    for (const code of [lang, ...alt]) { voice = all.find((v) => v.lang?.toLowerCase().startsWith(code)); if (voice) break; }
-    // Ohne passende Stimme lieber still, als arabische Schrift mit einer fremden Stimme falsch vorzulesen
-    if (!voice && ['ar', 'fa', 'ur'].includes(lang)) return Promise.resolve(false);
+    const voice = deviceVoice(lang);
+    // Ohne passende Stimme lieber still, als den Text mit einer fremden Stimme gebrochen vorzulesen
+    // (z. B. Bosnisch mit einer deutschen Stimme). Meldet das Gerät gar keine Stimmen, entscheidet es selbst.
+    if (!voice && (synth.getVoices().length > 0 || ['ar', 'fa', 'ur'].includes(lang))) return Promise.resolve(false);
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
       if (voice) u.voice = voice;

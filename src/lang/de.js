@@ -600,7 +600,7 @@ export default {
 
   voice: {
     btn: '🔊 Stimmen', title: 'Stimmen', sub: 'kostenlos · offline',
-    intro: ['Freie, kostenlose Stimmen (Piper) für Deutsch, Türkisch und Arabisch. Einmal laden (WLAN empfohlen) – danach funktionieren sie ohne Internet.', 'Ohne geladene Stimme liest die App mit der Stimme des Geräts vor. Die arabische Stimme spricht auch die Rezitation und die Rufe des Imams.'],
+    intro: ['Freie, kostenlose Stimmen (Piper) für Deutsch, Türkisch und Arabisch; für Bosnisch liest eine serbische Stimme. Einmal laden (WLAN empfohlen) – danach funktionieren sie ohne Internet.', 'Ohne geladene Stimme liest die App mit der Stimme des Geräts vor. Die arabische Stimme spricht auch die Rezitation und die Rufe des Imams.'],
     use: 'Freie Stimmen benutzen', useSub: 'wenn geladen, statt der Gerätestimme',
     ready: '✓ geladen, offline bereit', loading: (p) => `lädt … ${p} %`, error: 'Laden fehlgeschlagen – Internet prüfen', size: (mb) => `nicht geladen · ca. ${mb} MB`,
     license: (l) => `Lizenz ${l}`, licenseCard: 'Lizenz: siehe Modellkarte',

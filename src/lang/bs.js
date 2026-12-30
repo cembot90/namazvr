@@ -608,7 +608,7 @@ export default {
 
   voice: {
     btn: '🔊 Glasovi', title: 'Glasovi', sub: 'besplatno · offline',
-    intro: ['Slobodni, besplatni glasovi (Piper) za njemački, turski i arapski. Preuzmi jednom (preporučen WLAN) – nakon toga rade bez interneta.', 'Bez preuzetog glasa aplikacija čita glasom uređaja. Arapski glas uči i kiraet i imamove pozive.'],
+    intro: ['Slobodni, besplatni glasovi (Piper) za njemački, turski i arapski; bosanski čita srpski glas (isti glasovi, latinica). Preuzmi jednom (preporučen WLAN) – nakon toga rade bez interneta.', 'Bez preuzetog glasa aplikacija čita glasom uređaja. Arapski glas uči i kiraet i imamove pozive.'],
     use: 'Koristi slobodne glasove', useSub: 'kad su preuzeti, umjesto glasa uređaja',
     ready: '✓ preuzeto, spremno offline', loading: (p) => `preuzima se … ${p} %`, error: 'Preuzimanje nije uspjelo – provjeri internet', size: (mb) => `nije preuzeto · oko ${mb} MB`,
     license: (l) => `Licenca ${l}`, licenseCard: 'Licenca: vidi karticu modela',
