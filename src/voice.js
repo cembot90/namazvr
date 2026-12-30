@@ -9,8 +9,8 @@ export const PIPER = {
   de: { id: 'de_DE-thorsten-medium', dir: 'de/de_DE/thorsten/medium', name: 'Thorsten', mb: 63, license: 'CC0 1.0' },
   tr: { id: 'tr_TR-dfki-medium', dir: 'tr/tr_TR/dfki/medium', name: 'DFKI', mb: 63 },
   ar: { id: 'ar_JO-kareem-medium', dir: 'ar/ar_JO/kareem/medium', name: 'Kareem', mb: 63 },
-  // Für Bosnisch gibt es keine eigene freie Stimme: die serbische liest lateinische Schrift mit denselben Lauten
-  bs: { id: 'sr_RS-serbski_institut-medium', dir: 'sr/sr_RS/serbski_institut/medium', name: 'Serbski institut (srpski)', mb: 77 },
+  // Für Bosnisch, Kroatisch und Serbisch gibt es bei Piper keine Stimme. Achtung: „sr_RS-serbski_institut“ ist trotz des
+  // Namens Sorbisch (Sprecher dsb/hsb, Serbski institut in Bautzen) – nicht für Bosnisch verwenden.
 };
 for (const v of Object.values(PIPER)) {
   v.url = `${HF}/resolve/main/${v.dir}/${v.id}.onnx`;
@@ -22,7 +22,6 @@ export const SAMPLES = {
   de: 'Assalāmu ʿalaikum. Ich lese dir jeden Schritt des Gebets vor.',
   tr: 'Esselâmü aleyküm. Namazın her adımını sana okuyacağım.',
   ar: 'السَّلَامُ عَلَيْكُمْ. سَأَقْرَأُ لَكَ كُلَّ خُطْوَةٍ مِنَ الصَّلَاةِ.',
-  bs: 'Esselamu alejkum. Čitat ću ti svaki korak namaza.',
 };
 // Stimmen des Geräts, die eine Sprache lesen können: die eigene oder eine ähnliche (z. B. Kroatisch für Bosnisch)
 const voiceCodes = (lang) => [lang, ...(LANGS.find((l) => l.speech === lang)?.voiceAlt || [])];
@@ -33,6 +32,10 @@ const deviceVoice = (lang) => {
 };
 
 const CACHE = 'salah-voices-v1';
+// Aufräumen: die kurz angebotene, falsche Stimme für Bosnisch (77 MB) wieder vom Gerät löschen
+if (typeof caches !== 'undefined') {
+  caches.open(CACHE).then((c) => c.keys().then((ks) => ks.filter((k) => /serbski_institut/.test(k.url)).forEach((k) => c.delete(k)))).catch(() => {});
+}
 const hasSystem = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 // Umschrift für die deutsche/englische Stimme vereinfachen (ḥ → h, ā → a, ʿ weg); türkische Buchstaben bleiben.
