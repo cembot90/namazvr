@@ -670,13 +670,14 @@ function view() {
         finger: renderer.xr.isPresenting && state.posture.finger,
         voice: state.voice,
         noVoice: state.voice && voiceMissing(),
+        voiceHow: voiceHow(),
         canDownload: voices.supported && !!PIPER[langInfo().speech],
       };
     case 'mosque':
       return { type: 'mosque', styles: STYLES, style: state.style, cemaat: state.cemaat, size: state.cemaatSize, natural: state.cemaatNatural, womenPlace: state.womenPlace };
     case 'voice':
       return {
-        type: 'voice', enabled: voices.enabled, supported: voices.supported, lang: langInfo().speech,
+        type: 'voice', noVoice: voiceMissing() && !PIPER[langInfo().speech], voiceHow: voiceHow(), enabled: voices.enabled, supported: voices.supported, lang: langInfo().speech,
         voices: Object.entries(PIPER).map(([id, v]) => ({ ...v, id, model: v.id, langName: LANGS.find((l) => l.id === id).name, status: voices.status(id), progress: voices.progress(id), error: voices.state[id]?.error })),
       };
     case 'profiles':
@@ -1001,6 +1002,13 @@ function imamCall(step, prev) {
 
 // Gibt es eine Stimme für die gewählte Sprache? (Solange die Gerätestimmen noch laden: ja annehmen.)
 const voiceMissing = () => voices.missing(langInfo().speech);
+// Wie man auf diesem Gerät eine Stimme nachlädt (iPhone/iPad oder Android; sonst beide Wege)
+function voiceHow() {
+  const ua = navigator.userAgent, h = t('ui.voiceInstall');
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return h.ios;
+  if (/Android/.test(ua)) return h.android;
+  return `${h.ios} ${h.android}`;
+}
 if ('speechSynthesis' in window) window.speechSynthesis.addEventListener?.('voiceschanged', () => refresh());
 
 function speak() {

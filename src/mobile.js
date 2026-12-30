@@ -171,7 +171,7 @@ export class MobileUI {
       <p class="muted">${esc(s.instr)}</p>
       ${recitation(s)}
       <div class="dock">
-        ${v.noVoice ? `<p class="gold small center">${esc(v.canDownload ? t('voice.hintStep') : t('ui.noVoiceLang'))}</p>` : ''}
+        ${v.noVoice ? `<p class="gold small center">${esc(v.canDownload ? t('voice.hintStep') : `${t('ui.noVoiceLang')} ${v.voiceHow}`)}</p>` : ''}
         ${btn(isRTL() ? '▶' : '◀', 'prev')}${btn('☰', 'menu', { sub: t('ui.menu') })}${btn(t('ui.autoShort'), 'auto', { cls: `txt${v.auto ? ' active' : ''}`, sub: v.auto ? t('ui.on') : t('ui.off') })}${btn(v.voice ? '🔊' : '🔇', 'speak', { cls: v.voice ? 'active' : '', sub: t('ui.speak') })}
         ${btn(v.index === v.total - 1 ? t('ui.done') : t('ui.nextStep'), 'next', { cls: 'primary' })}
       </div>`;
@@ -391,9 +391,11 @@ export class MobileUI {
         <small class="${x.status === 'error' ? 'bad' : ''}">${esc(status)} · <a href="${esc(x.card)}" target="_blank" rel="noopener">${esc(lic)}</a></small>
         <div class="grid2">${buttons}</div></div>`;
     };
+    const missing = v.noVoice ? `<p class="gold small">${esc(`${t('ui.noVoiceLang')} ${v.voiceHow}`)}</p>` : '';
     const toggle = `<div class="setting"><div><b>${esc(t('voice.use'))}</b><small>${esc(t('voice.useSub'))}</small></div>${btn(v.enabled ? t('ui.on') : t('ui.off'), 'piper', { cls: v.enabled ? 'active' : '' })}</div>`;
     return `${head(t('voice.title'), t('voice.sub'))}
       ${(v.supported ? t('voice.intro') : [t('voice.unsupported')]).map((p) => `<p class="muted small">${esc(p)}</p>`).join('')}
+      ${missing}
       ${toggle}
       ${v.voices.map(row).join('')}
       <p class="muted small">${esc(t('voice.note'))}</p>

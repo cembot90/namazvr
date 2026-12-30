@@ -27,7 +27,12 @@ export const SAMPLES = {
 const voiceCodes = (lang) => [lang, ...(LANGS.find((l) => l.speech === lang)?.voiceAlt || [])];
 const deviceVoice = (lang) => {
   const all = window.speechSynthesis.getVoices();
-  for (const code of voiceCodes(lang)) { const v = all.find((x) => x.lang?.toLowerCase().startsWith(code)); if (v) return v; }
+  // Unter den Stimmen einer Sprache die beste nehmen: hochwertige (Enhanced, Premium, Neural, Siri) vor einfachen (Compact, eSpeak)
+  const score = (v) => (/enhanced|premium|neural|natural|siri|erweitert/i.test(v.name) ? 4 : 0) + (/compact|espeak/i.test(v.name) ? -4 : 0) + (v.localService ? 1 : 0);
+  for (const code of voiceCodes(lang)) {
+    const fit = all.filter((x) => x.lang?.toLowerCase().startsWith(code)).sort((x, y) => score(y) - score(x));
+    if (fit.length) return fit[0];
+  }
   return null;
 };
 
